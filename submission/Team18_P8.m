@@ -33,7 +33,7 @@ Rclean(abs(f) == humHz) = 0;
 
 % The inverse gain grows with frequency, so it also boosts high-frequency noise.
 Xfull = Rclean .* (1 + 1i*2*pi*f*tau);
-% Nyquist is its own conjugate. Keep its real component.
+% The Nyquist bin has no separate conjugate partner, so it must stay real.
 Xfull(1) = real(Xfull(1));
 Xlimited = Xfull;
 Xlimited(abs(f) > K*f0) = 0;
