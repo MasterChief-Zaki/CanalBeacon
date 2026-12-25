@@ -19,6 +19,22 @@ root = fileparts(fileparts(mfilename('fullpath')));
 file = fullfile(root, 'submission', name);
 end
 
+function testSubmissionFiles(tc)
+problems = [2 4 5 6 8];
+files = dir(scriptPath('*.m'));
+tc.assertEqual(numel(files), numel(problems));
+for i = 1:numel(problems)
+    p = problems(i);
+    name = sprintf('Team18_P%d.m', p);
+    tc.assertEqual(files(i).name, name);
+    file = scriptPath(name);
+    tc.verifyTrue(startsWith(fileread(file), sprintf('%% Team 18 | Problem %d | ', p)));
+    [dependencies, products] = matlab.codetools.requiredFilesAndProducts(file);
+    tc.verifyEqual(dependencies, {file});
+    tc.verifyEqual({products.Name}, {'MATLAB'});
+end
+end
+
 function testP2(tc)
 run(scriptPath('Team18_P2.m'));
 checkGrid(tc, fs, t);
@@ -35,8 +51,12 @@ tc.verifyEqual(peakV, expectedPeaks, 'AbsTol', 1e-10);
 tc.verifyEqual(overshootPct, 25 * (expectedPeaks - 4), 'AbsTol', 1e-9);
 tc.verifyGreaterThan(overshootPct, 17.8);
 tc.verifyLessThan(overshootPct, 19.0);
+tc.verifyEqual(peaks.K, [5; 25; 75]);
+tc.verifyEqual(peaks.Peak_V, peakV);
+tc.verifyEqual(peaks.Overshoot_pct, overshootPct);
 checkPlots(tc, fig, false);
-checkTraces(tc, fig, [x; xK]);
+checkPanel(tc, fig, 1, [x; xK], {'Ideal','K = 5','K = 25','K = 75'});
+checkPanel(tc, fig, 2, [x; xK], {}, [12.625 18.625]);
 end
 
 function testP4(tc)
@@ -59,7 +79,8 @@ tc.verifyEqual(phaseDeg, -18.87069905, 'AbsTol', 1e-7);
 tc.verifyEqual([inputV outputV], [5.09295818 4.81921619], 'AbsTol', 1e-7);
 tc.verifyEqual(cutoffHz, 93.62055476, 'AbsTol', 1e-7);
 checkPlots(tc, fig, false);
-checkTraces(tc, fig, [x; yA; yB]);
+checkPanel(tc, fig, 1, [x; yA; yB], {'Input','Fourier series (K = 75)','Convolution'});
+checkPanel(tc, fig, 3, 25*(yA-steady), {});
 end
 
 function testP5(tc)
@@ -68,7 +89,7 @@ run(scriptPath('Team18_P5.m'));
 checkGrid(tc, fs, t);
 checkRecording(tc, y, r);
 checkPlots(tc, fig, true);
-checkTraces(tc, fig, r);
+checkPanel(tc, fig, 1, r, {});
 checkSpectrum(tc, fig, r, amplitude);
 
 % Project the samples directly onto each tone, independently of the FFT.
@@ -98,7 +119,7 @@ before = fft(r);
 after = fft(cleaned);
 removed = [51 99951];
 kept = setdiff(1:100000, removed);
-tc.verifyEqual(after(removed), [0 0], 'AbsTol', 1e-8);
+tc.verifyLessThan(max(abs(after(removed))), 1e-8);
 tc.verifyEqual(after(kept), before(kept), 'AbsTol', 1e-8);
 tc.verifyEqual(rmsErrorV, norm(expected-y)/sqrt(100000), 'AbsTol', 1e-12);
 tc.verifyEqual(rmsErrorV, 0.05, 'AbsTol', 0.001);
@@ -106,7 +127,7 @@ tc.verifyEqual(peakCheck.Frequency_Hz, [32; 96; 160; 50]);
 tc.verifyEqual(peakCheck.Before_V, abs(before([33 97 161 51]))'/50000, 'AbsTol', 1e-10);
 tc.verifyEqual(peakCheck.After_V, abs(after([33 97 161 51]))'/50000, 'AbsTol', 1e-10);
 checkPlots(tc, fig, true);
-checkTraces(tc, fig, [r; cleaned; y]);
+checkPanel(tc, fig, 1, [r; cleaned; y], {'Received','Cleaned','Ideal cable output'});
 checkSpectrum(tc, fig, cleaned, cleanAmplitude);
 end
 
@@ -136,7 +157,8 @@ tc.verifyEqual(errors.RMS_Error_V, [norm(xLimited-x); norm(xFull-x)]/sqrt(100000
 tc.verifyLessThan(errors.RMS_Error_V(1), 0.5);
 tc.verifyGreaterThan(errors.RMS_Error_V(2), 14);
 checkPlots(tc, fig, false);
-checkTraces(tc, fig, [x; xLimited; xFull]);
+checkPanel(tc, fig, 1, [xLimited; x], {'Recovered','Original square wave'});
+checkPanel(tc, fig, 2, [xFull; x], {'Recovered','Original square wave'});
 end
 
 function checkRecording(tc, cable, received)
@@ -184,22 +206,28 @@ bins(1+N-f) = conj(bins(1+f));
 y = real(ifft(bins));
 end
 
-function checkTraces(tc, fig, signals)
-% Compare plotted samples to the actual first two periods of each waveform.
-lines = findall(fig, 'Type', 'line');
-seen = false(size(signals,1), 1);
-for i = 1:numel(lines)
-    if numel(lines(i).XData) >= 6250 && lines(i).XData(1) == 0
-        tc.verifyEqual(lines(i).XData(1:6250), (0:6249)/100, 'AbsTol', 1e-10);
-        seen = seen | all(abs(signals(:,1:6250) - lines(i).YData(1:6250)) < 1e-9, 2);
-        % Leave enough space to distinguish a peak from the plot border.
-        limits = lines(i).Parent.YLim;
-        margin = 0.02 * diff(limits);
-        tc.verifyGreaterThan(min(lines(i).YData), limits(1) + margin);
-        tc.verifyLessThan(max(lines(i).YData), limits(2) - margin);
-    end
+function checkPanel(tc, fig, tile, signals, labels, timeLimits)
+if nargin < 6
+    timeLimits = [0 62.5];
 end
-tc.verifyTrue(all(seen), 'Missing or misaligned time trace.');
+axesList = findall(fig, 'Type', 'axes');
+ax = axesList(arrayfun(@(a) a.Layout.Tile == tile, axesList));
+tc.assertNumElements(ax, 1);
+tc.verifyEqual(ax.XLim, timeLimits, 'AbsTol', 1e-9);
+% MATLAB lists the most recently drawn line first.
+lines = flipud(findall(ax, 'Type', 'line'));
+tc.assertNumElements(lines, size(signals,1));
+for i = 1:numel(lines)
+    tc.verifyEqual(lines(i).XData, (0:6250)/100, 'AbsTol', 1e-10);
+    tc.verifyEqual(lines(i).YData, signals(i,1:6251), 'AbsTol', 1e-9);
+    if ~isempty(labels)
+        tc.verifyEqual(lines(i).DisplayName, labels{i});
+    end
+    % Leave enough space to distinguish a peak from the plot border.
+    margin = 0.02 * diff(ax.YLim);
+    tc.verifyGreaterThan(min(lines(i).YData), ax.YLim(1) + margin);
+    tc.verifyLessThan(max(lines(i).YData), ax.YLim(2) - margin);
+end
 end
 
 function checkPlots(tc, fig, needsSpectrum)
