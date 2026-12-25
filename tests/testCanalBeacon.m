@@ -190,6 +190,11 @@ for i = 1:numel(lines)
     if numel(lines(i).XData) >= 6250 && lines(i).XData(1) == 0
         tc.verifyEqual(lines(i).XData(1:6250), (0:6249)/100, 'AbsTol', 1e-10);
         seen = seen | all(abs(signals(:,1:6250) - lines(i).YData(1:6250)) < 1e-9, 2);
+        % Leave enough space to distinguish a peak from the plot border.
+        limits = lines(i).Parent.YLim;
+        margin = 0.02 * diff(limits);
+        tc.verifyGreaterThan(min(lines(i).YData), limits(1) + margin);
+        tc.verifyLessThan(max(lines(i).YData), limits(2) - margin);
     end
 end
 tc.verifyTrue(all(seen), 'Missing or misaligned time trace.');
