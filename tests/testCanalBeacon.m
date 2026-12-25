@@ -24,14 +24,15 @@ run(scriptPath('Team18_P2.m'));
 checkGrid(tc, fs, t);
 tc.verifyEqual(x, squareReference());
 tc.verifyEqual(K, [5 25 75]);
-tc.assertSize(xK, [3 100000]);
+expected = zeros(3, 100000);
 for row = 1:3
-    % Each positive coefficient has a matching negative-frequency partner.
-    expected = seriesReference(K(row), 0);
-    tc.verifyEqual(xK(row,:), expected, 'AbsTol', 2e-10);
-    tc.verifyEqual(peakV(row), max(expected), 'AbsTol', 1e-10);
-    tc.verifyEqual(overshootPct(row), 25 * (max(expected) - 4), 'AbsTol', 1e-9);
+    % With tau = 0 the cable gain is 1, so this gives the input series.
+    expected(row,:) = seriesReference(K(row), 0);
 end
+expectedPeaks = max(expected, [], 2);
+tc.verifyEqual(xK, expected, 'AbsTol', 2e-10);
+tc.verifyEqual(peakV, expectedPeaks, 'AbsTol', 1e-10);
+tc.verifyEqual(overshootPct, 25 * (expectedPeaks - 4), 'AbsTol', 1e-9);
 tc.verifyGreaterThan(overshootPct, 17.8);
 tc.verifyLessThan(overshootPct, 19.0);
 checkPlots(tc, fig, false);
@@ -117,8 +118,8 @@ checkRecording(tc, y, r);
 tc.verifyEqual(x, squareReference());
 tc.verifyTrue(isreal(xLimited) && isreal(xFull));
 
-% Sending the recovered signal back through the cable should give the
-% cleaned recording in every retained bin, including 2,400 Hz.
+% Below Nyquist, the cable should turn the full-band result back into the
+% cleaned recording. The unpaired Nyquist bin keeps its original real value.
 target = fft(r) / 100000;
 target([51 99951]) = 0;
 full = fft(xFull) / 100000;
@@ -126,6 +127,7 @@ limited = fft(xLimited) / 100000;
 cable = 1 ./ (1 + 2i*pi*(0:49999)*0.0017);
 tc.verifyEqual(full(1:50000).*cable, target(1:50000), 'AbsTol', 1e-10);
 tc.verifyEqual(full(50001), target(50001), 'AbsTol', 1e-10);
+% Include 2,400 Hz in the limited result and reject everything above it.
 tc.verifyEqual(limited(1:2401), full(1:2401), 'AbsTol', 1e-10);
 tc.verifyLessThan(max(abs(limited(2402:97600))), 1e-10);
 tc.verifyEqual(errors.Bandwidth_Hz, [2400; 50000]);
@@ -172,7 +174,7 @@ x = repmat([0, 4 * ones(1,1562), -4 * ones(1,1562)], 1, 32);
 end
 
 function y = seriesReference(limit, tau)
-% Build the reference in FFT bins so the test never sums sinusoids.
+% An inverse FFT gives a reference independent of the scripts' harmonic loops.
 N = 100000;
 k = 1:2:limit;
 f = 32 * k;
