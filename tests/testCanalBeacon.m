@@ -82,6 +82,33 @@ tc.verifyEqual(gains.Measured, measured(1:3) .* (pi*[1; 3; 5]/16), 'AbsTol', 1e-
 tc.verifyEqual(gains.Predicted, [0.946250886; 0.698178716; 0.505026593], 'AbsTol', 1e-8);
 end
 
+function testP6(tc)
+rng(38);
+run(scriptPath('Team18_P6.m'));
+checkGrid(tc, fs, t);
+checkRecording(tc, y, r);
+
+% Project out both phases of 50 Hz in time, without using a frequency mask.
+basis = [cos(100*pi*t); sin(100*pi*t)];
+expected = r - 2/numel(t) * (r * basis.') * basis;
+tc.verifyTrue(isreal(cleaned));
+tc.verifyEqual(cleaned, expected, 'AbsTol', 1e-10);
+before = fft(r);
+after = fft(cleaned);
+removed = [51 99951];
+kept = setdiff(1:100000, removed);
+tc.verifyEqual(after(removed), [0 0], 'AbsTol', 1e-8);
+tc.verifyEqual(after(kept), before(kept), 'AbsTol', 1e-8);
+tc.verifyEqual(rmsErrorV, norm(expected-y)/sqrt(100000), 'AbsTol', 1e-12);
+tc.verifyEqual(rmsErrorV, 0.05, 'AbsTol', 0.001);
+tc.verifyEqual(peakCheck.Frequency_Hz, [32; 96; 160; 50]);
+tc.verifyEqual(peakCheck.Before_V, abs(before([33 97 161 51]))'/50000, 'AbsTol', 1e-10);
+tc.verifyEqual(peakCheck.After_V, abs(after([33 97 161 51]))'/50000, 'AbsTol', 1e-10);
+checkPlots(tc, fig, true);
+checkTraces(tc, fig, [r; cleaned; y]);
+checkSpectrum(tc, fig, cleaned, cleanAmplitude);
+end
+
 function checkRecording(tc, cable, received)
 time = (0:99999)/100000;
 rng(18);
