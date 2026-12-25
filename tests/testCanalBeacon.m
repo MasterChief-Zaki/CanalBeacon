@@ -38,6 +38,29 @@ checkPlots(tc, fig, false);
 checkTraces(tc, fig, [x; xK]);
 end
 
+function testP4(tc)
+run(scriptPath('Team18_P4.m'));
+checkGrid(tc, fs, t);
+tc.verifyEqual(x, squareReference());
+tc.verifyEqual(yA, seriesReference(75, 0.0017), 'AbsTol', 1e-10);
+
+% Circular convolution over 32 periods gives the steady state without a warm-up.
+weights = zeros(1,100000);
+weights(1:1701) = exp(-(0:1700)/170) / 170;
+steady = real(ifft(fft(squareReference()) .* fft(weights)));
+tc.verifyEqual(h / fs, weights(1:1701), 'AbsTol', 1e-14);
+tc.verifyEqual(yB, steady, 'AbsTol', 1e-10);
+tc.verifyEqual(maxDiffPct, 25 * max(abs(yA - steady)), 'AbsTol', 1e-9);
+tc.verifyGreaterThan(maxDiffPct, 1);
+tc.verifyLessThan(maxDiffPct, 5);
+tc.verifyEqual(gain, 0.946250886, 'AbsTol', 1e-8);
+tc.verifyEqual(phaseDeg, -18.87069905, 'AbsTol', 1e-7);
+tc.verifyEqual([inputV outputV], [5.09295818 4.81921619], 'AbsTol', 1e-7);
+tc.verifyEqual(cutoffHz, 93.62055476, 'AbsTol', 1e-7);
+checkPlots(tc, fig, false);
+checkTraces(tc, fig, [x; yA; yB]);
+end
+
 function checkGrid(tc, fs, t)
 tc.verifyEqual(fs, 100000);
 tc.verifyEqual(t, (0:99999) / 100000, 'AbsTol', 2e-15);
