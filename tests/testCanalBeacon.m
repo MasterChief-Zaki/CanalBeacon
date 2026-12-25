@@ -109,6 +109,34 @@ checkTraces(tc, fig, [r; cleaned; y]);
 checkSpectrum(tc, fig, cleaned, cleanAmplitude);
 end
 
+function testP8(tc)
+rng(24);
+run(scriptPath('Team18_P8.m'));
+checkGrid(tc, fs, t);
+checkRecording(tc, y, r);
+tc.verifyEqual(x, squareReference());
+tc.verifyTrue(isreal(xLimited) && isreal(xFull));
+
+% Sending the recovered signal back through the cable should give the
+% cleaned recording in every retained bin, including 2,400 Hz.
+target = fft(r) / 100000;
+target([51 99951]) = 0;
+full = fft(xFull) / 100000;
+limited = fft(xLimited) / 100000;
+cable = 1 ./ (1 + 2i*pi*(0:49999)*0.0017);
+tc.verifyEqual(full(1:50000).*cable, target(1:50000), 'AbsTol', 1e-10);
+tc.verifyEqual(full(50001), target(50001), 'AbsTol', 1e-10);
+tc.verifyEqual(limited(1:2401), full(1:2401), 'AbsTol', 1e-10);
+tc.verifyLessThan(max(abs(limited(2402:97600))), 1e-10);
+tc.verifyEqual(errors.Bandwidth_Hz, [2400; 50000]);
+tc.verifyEqual(errors.RMS_Error_V, [norm(xLimited-x); norm(xFull-x)]/sqrt(100000), ...
+    'AbsTol', 1e-10);
+tc.verifyLessThan(errors.RMS_Error_V(1), 0.5);
+tc.verifyGreaterThan(errors.RMS_Error_V(2), 14);
+checkPlots(tc, fig, false);
+checkTraces(tc, fig, [x; xLimited; xFull]);
+end
+
 function checkRecording(tc, cable, received)
 time = (0:99999)/100000;
 rng(18);
