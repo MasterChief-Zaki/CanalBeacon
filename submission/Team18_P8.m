@@ -47,7 +47,7 @@ rmsV = [sqrt(mean((xLimited - x).^2)); sqrt(mean((xFull - x).^2))];
 errors = table(bandwidth, rmsV, 'VariableNames', {'Bandwidth_Hz','RMS_Error_V'});
 disp(errors)
 
-% Separate scales keep the square wave visible when all the noise gets through.
+% The full-band noise needs a much wider voltage scale.
 show = t <= 2/f0;
 ms = 1000 * t(show);
 fig = figure('Name','P8 | Inverse filter','NumberTitle','off', ...
@@ -81,6 +81,7 @@ legend('Recovered','Original square wave','Location','northoutside', ...
 xlabel('Time (ms)')
 ylabel('Voltage (V)')
 xlim([0 2000/f0])
+ylim([-1 1] * 1.1 * max(abs(xFull(show))))
 grid on
 box off
 set(gca,'FontSize',11)
