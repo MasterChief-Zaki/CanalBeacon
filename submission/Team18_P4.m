@@ -7,7 +7,8 @@ A = 4;
 tau = 1.7e-3;
 K = 75;
 
-% Method A. Each pair of opposite harmonics contributes twice the real part.
+% Method A. The +k and -k terms are conjugates, so their sum is twice
+% the real part of the +k term.
 k = 1:2:K;
 omega = 2*pi*f0*k;
 ak = 2*A ./ (1i*pi*k);
@@ -18,12 +19,13 @@ for m = 1:numel(k)
     yA = yA + 2*real(bk(m) * exp(1i*omega(m)*t));
 end
 
-% Method B. Each second contains 32 periods, so two copies join at a jump.
+% Method B. Each second holds 32 periods, so [x x] stays periodic.
+% The first copy gives the startup transient time to decay.
 x = A * sign(sinpi(2*f0*(0:N-1)/fs));
 th = 0:1/fs:10*tau;
 h = exp(-th/tau) / tau;
 yConv = conv([x x], h) / fs;
-% Keep 1 <= t < 2 s. The samples after that are the cable's decay.
+% Keep 1 <= t < 2 s and leave out the convolution tail.
 yB = yConv(N+1:2*N);
 
 % The finite series smooths the edges. Convolution uses a sampled, finite h(t).

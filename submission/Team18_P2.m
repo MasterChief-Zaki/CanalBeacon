@@ -24,7 +24,7 @@ peaks = table(K', peakV, overshootPct, ...
     'VariableNames', {'K','Peak_V','Overshoot_pct'});
 disp(peaks)
 
-% The close-up shows how the ringing narrows around the first falling edge.
+% The second panel shows how the ringing narrows as K grows.
 show = t <= 2/f0;
 ms = 1000 * t(show);
 fig = figure('Name','P2 | Fourier series','NumberTitle','off', ...

@@ -40,7 +40,8 @@ afterFFT = fft(cleaned);
 cleanAmplitude = abs(afterFFT(1:N/2+1)) / N;
 cleanAmplitude(2:end-1) = 2 * cleanAmplitude(2:end-1);
 
-% 50 Hz misses our harmonics. For a 10 Hz sensor it would remove k = 5.
+% 50 Hz falls between our 32 and 96 Hz peaks. With a 10 Hz heartbeat,
+% this filter would remove the fifth harmonic too.
 tones = [k(1:3)*f0 humHz];
 bins = round(tones*N/fs) + 1;
 beforeV = 2 * abs(R(bins)) / N;
