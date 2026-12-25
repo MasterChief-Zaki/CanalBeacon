@@ -51,9 +51,9 @@ function testP2(tc)
     tc.verifyEqual(overshootPct, 25 * (expectedPeaks - 4), 'AbsTol', 1e-9);
     tc.verifyGreaterThan(overshootPct, 17.8);
     tc.verifyLessThan(overshootPct, 19.0);
-    tc.verifyEqual(peaks.K, [5; 25; 75]);
-    tc.verifyEqual(peaks.Peak_V, peakV);
-    tc.verifyEqual(peaks.Overshoot_pct, overshootPct);
+    tc.verifyEqual(peakTable.K, [5; 25; 75]);
+    tc.verifyEqual(peakTable.Peak_V, peakV);
+    tc.verifyEqual(peakTable.Overshoot_pct, overshootPct);
     checkPlots(tc, fig, false);
     checkPanel(tc, fig, 1, [x; xK], {'Ideal', 'K = 5', 'K = 25', 'K = 75'});
     checkPanel(tc, fig, 2, [x; xK], {}, [12.625 18.625]);
