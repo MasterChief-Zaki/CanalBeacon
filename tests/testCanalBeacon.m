@@ -102,7 +102,7 @@ hasTime = false;
 hasSpectrum = false;
 for i = 1:numel(ax)
     tc.verifyNotEmpty(ax(i).Title.String);
-    tc.verifyTrue(contains(ax(i).YLabel.String, '(V)') || contains(ax(i).YLabel.String, '(%)'));
+    tc.verifyTrue(contains(ax(i).YLabel.String, '(V)') || contains(ax(i).YLabel.String, '(% of A)'));
     tc.verifyNotEmpty(ax(i).Children);
     if contains(ax(i).XLabel.String, '(ms)')
         hasTime = hasTime || all(abs(ax(i).XLim - [0 62.5]) < 1e-9);
