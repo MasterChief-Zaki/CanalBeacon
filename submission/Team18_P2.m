@@ -20,9 +20,9 @@ end
 % The reference level is A, half the size of the jump.
 peakV = max(xK, [], 2);
 overshootPct = 100 * (peakV - A) / A;
-peaks = table(K', peakV, overshootPct, ...
-              'VariableNames', {'K', 'Peak_V', 'Overshoot_pct'});
-disp(peaks);
+peakTable = table(K', peakV, overshootPct, ...
+                  'VariableNames', {'K', 'Peak_V', 'Overshoot_pct'});
+disp(peakTable);
 
 % The second panel shows how the ringing narrows as K grows.
 show = t <= 2 / f0;
