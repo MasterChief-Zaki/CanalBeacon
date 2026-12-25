@@ -61,6 +61,51 @@ checkPlots(tc, fig, false);
 checkTraces(tc, fig, [x; yA; yB]);
 end
 
+function testP5(tc)
+rng(71);
+run(scriptPath('Team18_P5.m'));
+checkGrid(tc, fs, t);
+checkRecording(tc, y, r);
+checkPlots(tc, fig, true);
+checkTraces(tc, fig, r);
+checkSpectrum(tc, fig, r, amplitude);
+
+% Project the samples directly onto each tone, independently of the FFT.
+tones = [32; 96; 160; 50];
+measured = 2 * abs(exp(-2i*pi*tones*t) * r.') / numel(t);
+predicted = [4.819216188; 1.185265001; 0.514415864; 2];
+tc.verifyEqual(amplitudes.Frequency_Hz, tones);
+tc.verifyEqual(amplitudes.Measured_V, measured, 'AbsTol', 1e-10);
+tc.verifyEqual(amplitudes.Predicted_V, predicted, 'AbsTol', 1e-8);
+tc.verifyEqual(gains.Frequency_Hz, tones(1:3));
+tc.verifyEqual(gains.Measured, measured(1:3) .* (pi*[1; 3; 5]/16), 'AbsTol', 1e-10);
+tc.verifyEqual(gains.Predicted, [0.946250886; 0.698178716; 0.505026593], 'AbsTol', 1e-8);
+end
+
+function checkRecording(tc, cable, received)
+time = (0:99999)/100000;
+rng(18);
+expected = seriesReference(75, 0.0017);
+tc.verifyEqual(cable, expected, 'AbsTol', 1e-10);
+tc.verifyEqual(received, expected + 2*cos(100*pi*time) + 0.05*randn(size(time)), ...
+    'AbsTol', 1e-10);
+end
+
+function checkSpectrum(tc, fig, waveform, spectrum)
+% DC and Nyquist each occur once. All other frequencies have two bins.
+twoSided = abs(fft(waveform))/100000;
+expected = twoSided(1:50001) + [0 twoSided(end:-1:50002) 0];
+tc.verifyEqual(spectrum, expected, 'AbsTol', 1e-11);
+traces = findall(fig, '-property', 'XData');
+for i = 1:numel(traces)
+    if isequal(traces(i).XData(:)', 0:640)
+        tc.verifyEqual(traces(i).YData(:)', expected(1:641), 'AbsTol', 1e-11);
+        return
+    end
+end
+tc.assertFail('The spectrum must show every 1 Hz bin from 0 to 640 Hz.');
+end
+
 function checkGrid(tc, fs, t)
 tc.verifyEqual(fs, 100000);
 tc.verifyEqual(t, (0:99999) / 100000, 'AbsTol', 2e-15);
